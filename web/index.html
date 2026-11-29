@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script>
+    (function () {
+      var saved = localStorage.getItem("cvtm-theme");
+      var theme = saved || (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+      document.documentElement.dataset.theme = theme;
+      if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.openLogin) {
+        document.documentElement.dataset.app = "macos";
+      }
+      if (localStorage.getItem("cvtm-sidebar") === "collapsed") {
+        document.documentElement.dataset.sidebar = "collapsed";
+      }
+    })();
+  </script>
+  <title>Clash Verge Monitor</title>
+  <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
+  <link rel="stylesheet" href="/static/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="sidebar-brand" href="#overview">
+        <img class="logo" src="/static/icon.svg" alt="" width="34" height="34" />
+        <div class="brand-text">
+          <strong>Clash Verge</strong>
+          <span>Monitor</span>
+        </div>
+      </a>
+
+      <nav class="sidebar-nav">
+        <div class="nav-label">观测</div>
+        <a class="nav-item active" href="#overview" data-view="overview">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>总览</span>
+        </a>
+        <a class="nav-item" href="#ranking" data-view="ranking">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>
+          <span>流量排行</span>
+        </a>
+        <a class="nav-item" href="#connections" data-view="connections">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg>
+          <span>活动连接</span>
+          <span id="navConnBadge" class="nav-badge">0</span>
+        </a>
+
+        <div class="nav-label nav-label-gap">管理</div>
+        <a class="nav-item" href="#multipliers" data-view="multipliers">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/></svg>
+          <span>节点倍率</span>
+        </a>
+        <a class="nav-item" href="#checkin" data-view="checkin">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14l2 2 5-5"/></svg>
+          <span>订阅签到</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-live">
+        <div class="sidebar-live-head">
+          <span class="sidebar-live-title">实时吞吐</span>
+          <div class="sidebar-live-legend">
+            <span><i class="legend-up"></i>上传</span>
+            <span><i class="legend-down"></i>下载</span>
+          </div>
+        </div>
+        <div class="sidebar-live-rates">
+          <span id="sidebarRateUp" class="rate-up">↑ 0 B/s</span>
+          <span id="sidebarRateDown" class="rate-down">↓ 0 B/s</span>
+        </div>
+        <canvas id="liveChart" class="chart chart-sidebar"></canvas>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="sidebar-status-line">
+          <span id="sidebarDot" class="dot"></span>
+          <span id="sidebarStatus">正在连接…</span>
+        </div>
+        <span id="dbText" hidden></span>
+        <span id="socketText" hidden></span>
+      </div>
+    </aside>
+
+    <main class="page">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="sidebarToggleBtn" class="icon-btn sidebar-toggle-btn" type="button" title="隐藏侧边栏 (⌘\)" aria-label="切换侧边栏">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+          </button>
+          <div class="topbar-title">
+            <h1 id="pageTitle">总览</h1>
+            <div id="topbarLiveSubline" class="subline">
+              <span id="statusDot" class="dot"></span>
+              <span id="statusText">正在连接…</span>
+              <span class="sep">·</span>
+              <span id="subscriptionText">订阅 -</span>
+            </div>
+            <div id="topbarPageSubline" class="subline hidden"></div>
+          </div>
+        </div>
+        <div class="top-actions">
+          <div id="metricTabs" class="range-switch" title="切换统计口径：按节点倍率计算套餐消耗，或按实际传输流量">
+            <button data-metric="billed" class="range-btn active">计费消耗</button>
+            <button data-metric="raw" class="range-btn">实际流量</button>
+          </div>
+          <button id="themeToggle" class="icon-btn theme-btn" title="切换主题" aria-label="切换主题">
+            <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </button>
+          <button id="refreshBtn" class="btn btn-icon-text" title="刷新当前数据">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            <span>刷新</span>
+          </button>
+          <button id="exportBtn" class="btn primary btn-icon-text">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>导出 CSV</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="view active" data-view="overview">
+        <section id="overview" class="metric-grid">
+          <article class="metric proxy-hero">
+            <div id="todayProxyLabel" class="metric-label">今日代理 · 计费消耗</div>
+            <div id="todayProxy" class="metric-value">0 B</div>
+            <div class="metric-foot" id="todayProxySplit">↑ 0 B · ↓ 0 B</div>
+          </article>
+          <article class="metric direct-card">
+            <div class="metric-label">今日直连流量</div>
+            <div id="todayDirect" class="metric-value">0 B</div>
+            <div class="metric-foot" id="todayDirectSplit">↑ 0 B · ↓ 0 B</div>
+          </article>
+          <article id="overviewConnCard" class="metric clickable-card" role="button" tabindex="0" title="点击查看活动连接详情">
+            <div class="metric-label-row">
+              <span class="metric-label">活动连接</span>
+              <span class="metric-chevron" aria-hidden="true">→</span>
+            </div>
+            <div id="activeConnections" class="metric-value">0</div>
+            <div class="metric-foot" id="overviewRateFoot">实时 ↑ 0 B/s · ↓ 0 B/s · 内存 -</div>
+          </article>
+          <article class="metric">
+            <div id="allProxyLabel" class="metric-label">累计代理 · 计费</div>
+            <div id="allTotal" class="metric-value">0 B</div>
+            <div class="metric-foot" id="allSplit">↑ 0 B · ↓ 0 B</div>
+          </article>
+        </section>
+
+        <section id="traffic" class="overview-charts">
+          <div class="panel usage-rich-panel">
+            <div class="usage-toolbar">
+              <div class="usage-toolbar-left">
+                <div id="usageTabs" class="range-switch">
+                  <button data-range="today" class="range-btn">今日</button>
+                  <button data-range="24h" class="range-btn active">24小时</button>
+                  <button data-range="7d" class="range-btn">7天</button>
+                  <button data-range="30d" class="range-btn">30天</button>
+                </div>
+                <div id="usageFlowTabs" class="range-switch">
+                  <button data-flow="proxy" class="range-btn active">代理流量</button>
+                  <button data-flow="all" class="range-btn">全部流量</button>
+                </div>
+                <div id="usageChartTypeTabs" class="range-switch icon-switch" title="切换柱状图 / 折线图">
+                  <button data-type="bar" class="range-btn active" aria-label="柱状图">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="7" width="2.6" height="7" rx="0.8"/><rect x="6.7" y="3" width="2.6" height="11" rx="0.8"/><rect x="11.4" y="5.5" width="2.6" height="8.5" rx="0.8"/></svg>
+                  </button>
+                  <button data-type="line" class="range-btn" aria-label="折线图">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 11.5L5.8 7.5L9.2 9.5L14 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="usage-toolbar-right">
+                <span class="split-label">拆分维度</span>
+                <div id="usageSplitTabs" class="range-switch">
+                  <button data-split="app" class="range-btn active">应用</button>
+                  <button data-split="node" class="range-btn">节点</button>
+                  <button data-split="subscription" class="range-btn">订阅</button>
+                  <button data-split="domain" class="range-btn">域名</button>
+                  <button data-split="direction" class="range-btn">上下行</button>
+                </div>
+              </div>
+            </div>
+            <div class="usage-subbar">
+              <span id="usageTitle" class="usage-subtitle">最近 24 小时代理流量（计费）</span>
+              <span id="usageRange" class="muted range-label"></span>
+            </div>
+            <div class="usage-body">
+              <div class="chart-box usage-chart-box">
+                <canvas id="usageChart" class="chart chart-usage"></canvas>
+                <div id="usageTooltip" class="chart-tooltip"></div>
+              </div>
+              <div id="usageBreakdown" class="usage-breakdown">
+                <div class="empty">正在加载用量明细…</div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="view" data-view="ranking">
+        <section id="ranking" class="panel top-panel">
+          <div class="panel-head ranking-head">
+            <h2 id="rankingTitle">近 24 小时排行</h2>
+            <div class="rank-controls">
+              <div id="topHoursTabs" class="range-switch">
+                <button data-hours="1" class="range-btn">1小时</button>
+                <button data-hours="24" class="range-btn active">24小时</button>
+                <button data-hours="168" class="range-btn">7天</button>
+                <button data-hours="720" class="range-btn">30天</button>
+              </div>
+              <div id="topFlowTabs" class="range-switch">
+                <button data-flow="proxy" class="range-btn active">代理流量</button>
+                <button data-flow="all" class="range-btn">全部流量</button>
+              </div>
+              <div id="topTabs" class="tabs">
+                <button data-dim="app" class="tab active">应用</button>
+                <button data-dim="domain" class="tab">域名</button>
+                <button data-dim="route" class="tab">类型</button>
+                <button data-dim="subscription" class="tab">订阅</button>
+                <button data-dim="node" class="tab">节点</button>
+                <button data-dim="rule" class="tab">规则</button>
+                <button data-dim="destination" class="tab">目标</button>
+                <button data-dim="asn" class="tab">ASN</button>
+              </div>
+            </div>
+          </div>
+          <div id="topList" class="rank-list"><div class="empty">正在采集数据…</div></div>
+        </section>
+      </div>
+
+      <div class="view" data-view="connections">
+        <section id="connections" class="panel connections-panel">
+          <div class="panel-head connection-head">
+            <h2>实时连接 <span id="connCount" class="badge">0</span></h2>
+            <div class="table-tools">
+              <div id="connFlowTabs" class="range-switch">
+                <button data-flow="proxy" class="range-btn active">代理</button>
+                <button data-flow="all" class="range-btn">全部</button>
+              </div>
+              <input id="searchInput" class="search" type="search" placeholder="搜索应用 / 域名 / IP / 节点 / 规则…" />
+              <select id="sortSelect" class="select">
+                <option value="total">总流量</option>
+                <option value="down_rate">下行速率</option>
+                <option value="up_rate">上行速率</option>
+                <option value="duration_sec">持续时间</option>
+              </select>
+              <button id="pauseConnBtn" class="btn" type="button" title="暂停自动刷新以便查看连接">暂停</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>应用</th>
+                  <th>目标地址</th>
+                  <th>节点 / 路由</th>
+                  <th>命中规则</th>
+                  <th class="num">累计流量</th>
+                  <th class="num">实时速率</th>
+                  <th class="num">持续</th>
+                </tr>
+              </thead>
+              <tbody id="connBody">
+                <tr><td colspan="7"><div class="empty">正在等待连接数据…</div></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="detailPanel" class="panel detail-panel detail-panel-stacked hidden">
+          <div class="panel-head">
+            <h2>连接详情</h2>
+            <button id="closeDetail" class="icon-btn" title="关闭详情 (Esc)" aria-label="关闭详情">×</button>
+          </div>
+          <div id="connectionDetail" class="detail-body"></div>
+        </section>
+      </div>
+
+      <div class="view" data-view="multipliers">
+        <section id="multipliers" class="panel mult-panel">
+          <div class="panel-head">
+            <h2>代理节点 <span id="multCount" class="badge">0</span></h2>
+            <div class="table-tools">
+              <div id="multFilterTabs" class="range-switch">
+                <button data-filter="all" class="range-btn active">全部节点</button>
+                <button data-filter="non1" class="range-btn">多倍 / 手动</button>
+              </div>
+              <input id="multSearch" class="search" type="search" placeholder="搜索节点名或订阅…" />
+              <button id="addMultBtn" class="btn" type="button">自定义节点</button>
+              <button id="refreshMultBtn" class="btn" type="button">刷新</button>
+            </div>
+          </div>
+          <div class="panel-hint">自动从节点名识别倍率（如 5倍消耗、2x、0.5倍），也可手动修改覆盖；保存后会同步重算该节点与代理总消耗历史。</div>
+          <form id="multCustomForm" class="mult-custom-form hidden">
+            <div class="checkin-form-row">
+              <label class="field grow">节点名称
+                <input name="node" type="text" placeholder="输入完整节点名称" autocomplete="off" />
+              </label>
+              <label class="field mult-custom-val">倍率
+                <input name="multiplier" type="number" step="0.1" min="0" max="1000" value="1" />
+              </label>
+              <button type="submit" class="btn primary">保存倍率</button>
+              <button id="cancelMultCustomBtn" type="button" class="btn">取消</button>
+            </div>
+            <div id="multCustomMsg" class="detect-result"></div>
+          </form>
+          <div id="multList" class="mult-list">
+            <div class="empty">正在加载节点倍率…</div>
+          </div>
+        </section>
+      </div>
+
+      <div class="view" data-view="checkin">
+        <section id="checkin" class="panel checkin-panel">
+          <div class="panel-head">
+            <h2>已添加账号 <span id="checkinCount" class="badge">0</span></h2>
+            <div class="table-tools">
+              <button id="refreshCheckinBtn" class="btn" type="button">刷新状态</button>
+              <button id="runAllCheckinBtn" class="btn" type="button">全部签到</button>
+              <button id="addCheckinBtn" class="btn primary" type="button">添加订阅</button>
+            </div>
+          </div>
+
+          <form id="checkinForm" class="checkin-form hidden">
+            <input type="hidden" name="id" />
+            <div class="checkin-form-head">
+              <strong id="checkinFormTitle">添加订阅账号</strong>
+              <button id="closeCheckinFormBtn" type="button" class="icon-btn" title="关闭" aria-label="关闭表单">×</button>
+            </div>
+
+            <div class="auth-mode-bar">
+              <div id="checkinAuthTabs" class="range-switch">
+                <button type="button" data-auth-tab="session" class="range-btn active">浏览器登录（推荐）</button>
+                <button type="button" data-auth-tab="password" class="range-btn">账号密码登录</button>
+              </div>
+              <span class="auth-mode-tip" id="checkinAuthTip">内置无痕窗口登录，支持验证码与同站多账号</span>
+            </div>
+
+            <div class="checkin-form-grid">
+              <div class="checkin-form-row">
+                <label class="field grow">订阅网址
+                  <input name="url" type="url" placeholder="https://example.com/" autocomplete="off" />
+                </label>
+                <button id="detectCheckinBtn" type="button" class="btn">识别站点</button>
+              </div>
+              <div id="checkinDetectResult" class="detect-result"></div>
+
+              <div class="checkin-form-row checkin-fields-row">
+                <label class="field">备注名称
+                  <input name="name" type="text" placeholder="可留空自动识别" autocomplete="off" />
+                </label>
+                <label class="field auth-password-only">账号
+                  <input name="username" type="text" autocomplete="username" placeholder="邮箱或用户名" />
+                </label>
+                <label class="field auth-password-only">密码
+                  <input name="password" type="password" autocomplete="current-password" placeholder="编辑时留空表示不修改" />
+                </label>
+              </div>
+
+              <details id="checkinAdvDetails" class="adv-details">
+                <summary>高级选项（自定义签到接口）</summary>
+                <div class="adv-details-body">
+                  <label class="field grow">签到接口 URL（可选）
+                    <input name="checkin_url" type="text" placeholder="自动发现失败时填写完整接口地址" autocomplete="off" />
+                  </label>
+                </div>
+              </details>
+            </div>
+
+            <div class="checkin-form-foot">
+              <label class="check-field">
+                <input name="enabled" type="checkbox" checked /> 启用每日自动签到
+              </label>
+              <div class="form-actions">
+                <button id="cancelCheckinBtn" type="button" class="btn">取消</button>
+                <button id="savePasswordAccountBtn" type="submit" class="btn primary auth-password-only">保存账号</button>
+                <button id="browserLoginBtn" type="button" class="btn primary auth-session-only">打开浏览器登录</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="checkinList" class="checkin-list">
+            <div class="empty">暂无订阅账号</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+  <div id="toastHost" class="toast-host" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

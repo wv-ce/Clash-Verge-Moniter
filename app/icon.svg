@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="tileBg" x1="200" y1="100" x2="824" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#F2F5FA"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="224" y1="270" x2="800" y2="754" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#19202D"/>
+      <stop offset="1" stop-color="#2B3447"/>
+    </linearGradient>
+    <filter id="tileShadow" x="-15%" y="-15%" width="130%" height="135%">
+      <feDropShadow dx="0" dy="12" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#tileShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="186" fill="url(#tileBg)"/>
+    <rect x="101.5" y="101.5" width="821" height="821" rx="184.5" stroke="#0F172A" stroke-opacity="0.07" stroke-width="3"/>
+  </g>
+
+  <g stroke="url(#ink)" stroke-width="48" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 300 399 A 240 240 0 0 1 724 399"/>
+    <path d="M 732 329 L 724 399 L 662 367"/>
+    <path d="M 724 625 A 240 240 0 0 1 300 625"/>
+    <path d="M 292 695 L 300 625 L 362 657"/>
+  </g>
+
+  <path d="M 224 512 H 396 L 458 370 L 566 654 L 628 512 H 800" stroke="url(#ink)" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
