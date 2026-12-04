@@ -15,5 +15,6 @@ dist/
 traffic.db*
 
 # local tooling
+.agents/
 .venv/
 venv/
